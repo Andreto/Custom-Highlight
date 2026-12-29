@@ -3,6 +3,13 @@
   if (document.contentType === "application/pdf") return {pdf: true};
   if (globalThis.refreshCustomHighlight) return globalThis.refreshCustomHighlight();
 
+  // Tabs open during an upgrade can still contain 1.5.3's selection rules.
+  for (const legacyStyle of document.querySelectorAll("style#highlightColorStyleElem")) {
+    if (legacyStyle.textContent.includes("--cws-custom-highlight-bg")) {
+      legacyStyle.remove();
+    }
+  }
+
   const defaults = {
     highlightColor: "#FFA500",
     highlightTextColor: "#005AFF",
