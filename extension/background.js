@@ -10,7 +10,6 @@ chrome.runtime.onInstalled.addListener(function(details){
           highlightTextColor: "#005AFF",
           highlightAutoTextColor: true,
           highlightOnOff: true,
-          darkreader: false,
           highlightDynamicDarkColor: true,
           highlightAggressiveOverwrite: false
         },
