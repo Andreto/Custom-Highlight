@@ -3,9 +3,16 @@
   if (document.contentType === "application/pdf") return {pdf: true};
   if (globalThis.refreshCustomHighlight) return globalThis.refreshCustomHighlight();
 
-  // Tabs open during an upgrade can still contain 1.5.3's selection rules.
+  // An update replaces the script context but leaves its styles in open tabs.
+  // An empty rule survives CSSOM parsing and identifies this extension's sheet.
+  const marker = `#custom-highlight-${chrome.runtime.id}`;
+  const sheets = document.adoptedStyleSheets;
+  const remaining = sheets.filter(item => item.cssRules[0]?.selectorText !== marker);
+  if (remaining.length !== sheets.length) document.adoptedStyleSheets = remaining;
+
   for (const legacyStyle of document.querySelectorAll("style#highlightColorStyleElem")) {
-    if (legacyStyle.textContent.includes("--cws-custom-highlight-bg")) {
+    if (legacyStyle.dataset.customHighlight === chrome.runtime.id ||
+        legacyStyle.textContent.includes("--cws-custom-highlight-bg")) { // 1.5.3
       legacyStyle.remove();
     }
   }
@@ -20,6 +27,7 @@
   const sheet = new CSSStyleSheet();
   const style = document.createElement("style");
   style.id = "highlightColorStyleElem";
+  style.dataset.customHighlight = chrome.runtime.id;
   let settings;
   let revision = 0;
 
@@ -34,7 +42,8 @@
   }
 
   function apply() {
-    if (!settings) return;
+    // A previous version's observer can still fire after its context is invalidated.
+    if (!settings || !chrome.runtime?.id) return;
     // Adopted sheets follow the page's own styles, even when a SPA replaces
     // its head. Use a regular style for Dark Reader's dynamic color processing.
     const darkReader = darkReaderActive();
@@ -69,7 +78,7 @@
       if (style.textContent !== css) style.textContent = css;
       if (style.parentNode !== document.head) document.head.appendChild(style);
     } else {
-      sheet.replaceSync(css);
+      sheet.replaceSync(`${marker} {}\n${css}`);
       if (!sheets.includes(sheet)) document.adoptedStyleSheets = [...sheets, sheet];
     }
   }
