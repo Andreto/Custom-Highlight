@@ -1,3 +1,14 @@
+chrome.management.getSelf(({ installType }) => {
+  if (installType === 'development') {
+    chrome.action.setIcon({
+      path: {
+        16: 'icon16dev.png',
+        48: 'icon48dev.png'
+      }
+    });
+  }
+});
+
 // Check whether new version is installed
 chrome.runtime.onInstalled.addListener(function(details){
   if(details.reason == "install"){

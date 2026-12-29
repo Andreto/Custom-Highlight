@@ -7,6 +7,14 @@ const aggressiveOverwrite = document.getElementById('aggressive-overwrite');
 const exchangeButton = document.getElementById('exchange-button');
 const root = document.documentElement;
 const previewHeading = document.querySelector('h1');
+const versionLabel = document.querySelector('.ext-version');
+
+versionLabel.textContent = `v${chrome.runtime.getManifest().version}`;
+chrome.management.getSelf(({ installType }) => {
+  if (installType === 'development') {
+    versionLabel.textContent += ' dev';
+  }
+});
 
 const standardColor = "#FFA500";
 const standardTextColor = "#005AFF";

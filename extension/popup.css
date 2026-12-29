@@ -10,6 +10,8 @@
   --ui-button: #ccc;
   --ui-pcr-background: #fff;
   --ui-pcr-input: #F1F3F4;
+  --ui-warn-bg: #fbf2ca;
+  --ui-warn-border: #ffe87f;
 }
 
 :root.dark-ui {
@@ -20,6 +22,9 @@
   --ui-button: #535353;
   --ui-pcr-background: #282828;
   --ui-pcr-input: var(--ui-background);
+  --ui-warn-bg: #30291a;
+  --ui-warn-border: #705b2b;
+  --ui-warn-text: #e8d39a;
 }
 
 body {
@@ -143,11 +148,14 @@ select {
 }
 
 #page-status:not(:empty) {
-  color: var(--ui-text, #555);
+  color: var(--ui-warn-text, var(--ui-text, #555));
   font-size: 12px;
   line-height: 1.4;
   margin-top: 8px;
   text-align: center;
+  background-color: var(--ui-warn-bg, #fbf2ca);
+  border: 2px solid var(--ui-warn-border, #ffe87f);
+  border-radius: 5px;
 }
 
 /* Exchange button */
