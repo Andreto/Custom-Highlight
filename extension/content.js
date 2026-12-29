@@ -42,13 +42,16 @@
 
     const bg = color(settings.highlightColor, defaults.highlightColor);
     const text = color(settings.highlightTextColor, defaults.highlightTextColor);
-    const overwrite = settings.highlightAggressiveOverwrite || (darkReader && !settings.highlightDynamicDarkColor);
+    const overwrite = settings.highlightAggressiveOverwrite || darkReader;
     const selector = overwrite ? ":root::selection, :root ::selection" : "::selection";
     const important = overwrite ? " !important" : "";
-    const css = `${selector} {
+    const selection = `${selector} {
       background-color: ${bg}${important};
       color: ${text}${important};
-    }
+    }`;
+    // Dark Reader's default selection is important in its own cascade layer.
+    // Match that layer so our more specific rule can win without changing it.
+    const css = `${darkReader ? `@layer darkreader { ${selection} }` : selection}
     .kix-selection-overlay {
       background-color: ${bg};
       color: ${text};
