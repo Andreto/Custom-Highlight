@@ -7,6 +7,14 @@ const aggressiveOverwrite = document.getElementById('aggressive-overwrite');
 const exchangeButton = document.getElementById('exchange-button');
 const root = document.documentElement;
 const previewHeading = document.querySelector('h1');
+const versionLabel = document.querySelector('.ext-version');
+
+versionLabel.textContent = `v${chrome.runtime.getManifest().version}`;
+chrome.management.getSelf(({ installType }) => {
+  if (installType === 'development') {
+    versionLabel.textContent += ' dev';
+  }
+});
 
 const standardColor = "#FFA500";
 const standardTextColor = "#005AFF";
@@ -124,7 +132,6 @@ function commitColors(settings) {
 
   previousColors = previous;
   chrome.storage.sync.set(currentColors);
-  updateOpenTabs();
 }
 
 function updateColorInput(input, color, hex, cssProperty) {
@@ -136,23 +143,51 @@ function updateColorInput(input, color, hex, cssProperty) {
   root.style.setProperty(cssProperty, borderColor);
 }
 
-function updateOpenTabs() {
-  chrome.tabs.query({}, tabs => {
-    const {highlightColor, highlightTextColor} = currentColors;
-    const css = `::selection {
-      --cws-custom-highlight-bg: ${highlightColor};
-      --cws-custom-highlight-txt: ${highlightTextColor};
-    }`;
-    for (const tab of tabs) {
-      if (!tab.url) {
-        continue;
-      }
-      chrome.scripting.insertCSS({target: {tabId: tab.id}, css}, () => {
-        // Chrome blocks injection on restricted pages.
-        void chrome.runtime.lastError;
-      });
+const pageStatus = document.getElementById("page-status");
+const restrictedMessage = "Chrome restricts highlighting on browser and extension pages, the Chrome Web Store and the built-in PDF viewer.";
+const failureMessage = "Custom Highlight couldn't reach this page. Check site access or reload the page.";
+
+function restrictedPage(url) {
+  if (!url) return true;
+  const {protocol, hostname, pathname} = new URL(url);
+  return !["http:", "https:", "file:"].includes(protocol) ||
+    hostname === "chromewebstore.google.com" ||
+    (hostname === "chrome.google.com" && pathname.startsWith("/webstore"));
+}
+
+async function checkActivePage() {
+  try {
+    const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
+    if (!tab) {
+      pageStatus.textContent = failureMessage;
+      return;
     }
-  });
+    if (restrictedPage(tab.url)) {
+      pageStatus.textContent = tab.url ? restrictedMessage : restrictedMessage + " On other pages, check site access.";
+      return;
+    }
+
+    let response;
+    try {
+      response = await chrome.tabs.sendMessage(tab.id, {type: "refresh-custom-highlight"}, {frameId: 0});
+    } catch {
+      // A tab that was open before installation has no content script yet.
+      const results = await chrome.scripting.executeScript({
+        target: {tabId: tab.id, allFrames: true}, files: ["content.js"]
+      });
+      response = results.find(frame => frame.frameId === 0)?.result;
+    }
+    if (response?.pdf) {
+      pageStatus.textContent = restrictedMessage;
+    } else if (!response || response.failed) {
+      pageStatus.textContent = failureMessage;
+    } else {
+      root.classList.toggle("dark-ui", response.darkreader);
+      pageStatus.textContent = "";
+    }
+  } catch {
+    pageStatus.textContent = failureMessage;
+  }
 }
 
 // --- Pickr, color picker --- //
@@ -216,12 +251,11 @@ chrome.storage.sync.get({
   highlightColor: standardColor,
   highlightTextColor: standardTextColor,
   highlightOnOff: true,
-  darkreader: false,
   highlightDynamicDarkColor: true,
   highlightAggressiveOverwrite: false,
   highlightAutoTextColor: true
 }, async function(result) {
-  root.classList.toggle("dark-ui", result.darkreader);
+  checkActivePage();
   highlightOnOff.checked = result.highlightOnOff;
   dynamicDarkColor.checked = result.highlightDynamicDarkColor;
   aggressiveOverwrite.checked = result.highlightAggressiveOverwrite;
@@ -232,7 +266,6 @@ chrome.storage.sync.get({
   if (result.highlightAutoTextColor &&
       currentColors.highlightTextColor !== normalizeHexColor(result.highlightTextColor, standardTextColor)) {
     chrome.storage.sync.set({highlightTextColor: currentColors.highlightTextColor});
-    updateOpenTabs();
   }
 
   highlightAutoTextColor.disabled = false;

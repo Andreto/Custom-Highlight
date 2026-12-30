@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Custom Highlight selection test</title>
+</head>
+<body>
+  <h1>Custom Highlight selection test</h1>
+  <p>Serve this file over HTTP and open it in Chrome with the unpacked extension.
+    Enable highlighting with an opaque background, then run the checks.</p>
+  <p id="sample">Drag across this text before and after turning highlighting off.
+    You should be able to select it either way.</p>
+  <iframe title="Embedded selection" srcdoc="<p>Try selecting this text too.</p>"></iframe>
+  <p><button id="run">Check selection colors</button></p>
+  <pre id="results" aria-live="polite"></pre>
+  <script>
+    const sample = document.getElementById("sample");
+    const frame = document.querySelector("iframe");
+    const results = document.getElementById("results");
+
+    function selectionColor(element) {
+      return element.ownerDocument.defaultView.getComputedStyle(element, "::selection").backgroundColor;
+    }
+
+    document.getElementById("run").onclick = () => {
+      const expected = selectionColor(sample);
+      results.textContent = "";
+      function check(description, passed) {
+        results.textContent += (passed ? "PASS " : "FAIL ") + description + "\n";
+      }
+
+      check("Visible selection background", expected !== "rgba(0, 0, 0, 0)");
+      check("Embedded frame uses the same color", selectionColor(frame.contentDocument.querySelector("p")) === expected);
+
+      const lateStyle = document.createElement("style");
+      lateStyle.textContent = "::selection { color: transparent; background-color: transparent; }";
+      document.head.appendChild(lateStyle);
+      check("A late page style cannot hide the selection", selectionColor(sample) === expected);
+      lateStyle.remove();
+
+      document.head.replaceWith(document.createElement("head"));
+      check("Replacing the page head preserves selection colors", selectionColor(sample) === expected);
+    };
+  </script>
+</body>
+</html>
